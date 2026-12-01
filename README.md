@@ -3,14 +3,14 @@
 Aplikasi pencatatan CAPING Kemenag Kabupaten Sleman. Frontend HTML/CSS/Bootstrap 5, backend Google Apps Script, database Google Sheets, deploy frontend di Vercel.
 
 ## Fitur
-- Dashboard rekap Catin, penerimaan, realisasi, saldo dan monitoring.
+- Dashboard rekap Catin, penerimaan, realisasi, saldo, monitoring, dan rincian jumlah data per KUA untuk admin Kabupaten.
 - CRUD Catin, Penerimaan, Realisasi, Monitoring.
 - ID otomatis CAP-SLM-0001, P-0001, R-0001, M-0001.
 - Identitas transaksi otomatis ditarik dari data induk.
 - Validasi saldo: realisasi tidak boleh melebihi penerimaan.
 - Validasi monitoring: hidup + mati tidak melebihi jumlah realisasi.
 - Role admin Kabupaten dan akun per KUA; data KUA dibatasi di server.
-- Laporan ringkas dan ekspor CSV.
+- Laporan ringkas dan ekspor workbook Excel (.xlsx) berisi Catin, penerimaan, realisasi, dan monitoring.
 - Tidak ada fitur upload bukti dukung.
 - Penguncian transaksi ketika backend menulis ke Google Sheets.
 

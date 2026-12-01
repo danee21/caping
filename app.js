@@ -248,6 +248,32 @@ function stat(label, val, icon, note = "") {
   return `<div class="col-6 col-xl-3"><div class="stat-card"><div class="d-flex justify-content-between"><div class="stat-label">${label}</div><div class="stat-icon"><i class="bi ${icon}"></i></div></div><div class="stat-value">${val}</div><div class="small subtle mt-1">${note}</div></div></div>`;
 }
 
+function kuaSummaryTable(catin, penerimaan, realisasi, monitoring) {
+  const users = Array.isArray(db.users) ? db.users : [];
+  const names = [
+    ...new Set(
+      [
+        ...users.filter((x) => x.role === "kua" && x.active !== false).map((x) => x.kua),
+        ...catin.map((x) => x.kua),
+        ...penerimaan.map((x) => x.kua),
+        ...realisasi.map((x) => x.kua),
+        ...monitoring.map((x) => x.kua),
+      ]
+        .map((kua) => String(kua ?? "").trim())
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "id"));
+  if (!names.length) return '<div class="empty">Belum ada data KUA.</div>';
+
+  const countForKua = (rows, kua) => rows.filter((x) => String(x.kua ?? "").trim() === kua).length;
+  return `<div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>KUA</th><th>Data Catin</th><th>Penerimaan</th><th>Realisasi</th><th>Monitoring</th></tr></thead><tbody>${names
+    .map(
+      (kua) =>
+        `<tr><td>${esc(kua)}</td><td>${fmt(countForKua(catin, kua))}</td><td>${fmt(countForKua(penerimaan, kua))}</td><td>${fmt(countForKua(realisasi, kua))}</td><td>${fmt(countForKua(monitoring, kua))}</td></tr>`,
+    )
+    .join("")}<tr class="fw-bold"><td>Total</td><td>${fmt(catin.length)}</td><td>${fmt(penerimaan.length)}</td><td>${fmt(realisasi.length)}</td><td>${fmt(monitoring.length)}</td></tr></tbody></table></div>`;
+}
+
 function render() {
   let titles = {
     dashboard: "Dashboard",
@@ -273,11 +299,16 @@ function dashboard() {
     received = sum(p, "jumlahDiterima"),
     real = sum(r, "jumlahRealisasi"),
     alive = sum(m, "jumlahHidup"),
-    dead = sum(m, "jumlahMati");
+    dead = sum(m, "jumlahMati"),
+    kuaSummary =
+      me && me.role === "admin"
+        ? `<div class="row g-3 mb-4"><div class="col-12"><div class="panel"><div class="fw-bold mb-3">Rincian Data per KUA</div>${kuaSummaryTable(c, p, r, m)}</div></div></div>`
+        : "";
 
   $("#pageContent").innerHTML =
     head("Dashboard", "Ringkasan pencatatan kontribusi dan monitoring CAPING.") +
     `<div class="row g-3 mb-4">${stat("Total Catin", fmt(c.length), "bi-people", "Data terdaftar")}${stat("Total Penerimaan", fmt(received), "bi-box-arrow-in-down", "Akumulasi jumlah diterima")}${stat("Total Realisasi", fmt(real), "bi-box-arrow-up-right", "Akumulasi penyaluran")}${stat("Saldo Tersedia", fmt(received - real), "bi-wallet2", "Penerimaan dikurangi realisasi")}</div>` +
+    kuaSummary +
     `<div class="row g-3"><div class="col-xl-8"><div class="panel"><div class="fw-bold mb-1">Komposisi kontribusi</div><div class="small subtle mb-3">Total penerimaan dan realisasi per jenis</div><canvas id="kindChart" height="115"></canvas></div></div>` +
     `<div class="col-xl-4"><div class="panel"><div class="fw-bold mb-3">Ringkasan monitoring</div><div class="d-flex justify-content-between mb-3"><span class="subtle">Hidup / teramati</span><b>${fmt(alive)}</b></div><div class="progress mb-3" style="height:9px"><div class="progress-bar bg-success" style="width:${alive + dead ? (alive / (alive + dead)) * 100 : 0}%"></div></div><div class="d-flex justify-content-between mb-2"><span class="subtle">Mati / hilang</span><b>${fmt(dead)}</b></div><div class="d-flex justify-content-between border-top pt-3 mt-3"><span class="subtle">Catatan monitoring</span><b>${m.length}</b></div></div></div>` +
     `<div class="col-12"><div class="panel"><div class="fw-bold mb-3">Aktivitas terbaru</div>${recentTable()}</div></div></div>`;
@@ -457,7 +488,7 @@ function reports() {
   $("#pageContent").innerHTML =
     head("Laporan & Kontrol", "Rekap data dan pemeriksaan konsistensi transaksi.") +
     `<div class="row g-3 mb-4">${stat("Data Catin", c.length, "bi-people")}${stat("Penerimaan", fmt(sum(p, "jumlahDiterima")), "bi-box-arrow-in-down")}${stat("Realisasi", fmt(sum(r, "jumlahRealisasi")), "bi-box-arrow-up-right")}${stat("Peringatan Saldo", warnings.length, "bi-exclamation-triangle")}</div>` +
-    `<div class="panel mb-3"><div class="d-flex justify-content-between align-items-center mb-3"><b>Kontrol saldo penerimaan</b><button class="btn btn-outline-success btn-sm" onclick="exportCsv('realisasi')"><i class="bi bi-download me-1"></i>Export realisasi CSV</button></div>${warnings.length ? warnings.map((x) => `<div class="alert alert-warning py-2 mb-2">${esc(x.id)}: saldo negatif ${fmt(x.saldo)}</div>`).join("") : '<div class="alert alert-success mb-0">Tidak ditemukan saldo negatif.</div>'}</div>` +
+    `<div class="panel mb-3"><div class="d-flex justify-content-between align-items-center mb-3"><b>Kontrol saldo penerimaan</b><button class="btn btn-outline-success btn-sm" onclick="exportExcel()"><i class="bi bi-download me-1"></i>Export Excel (.xlsx)</button></div>${warnings.length ? warnings.map((x) => `<div class="alert alert-warning py-2 mb-2">${esc(x.id)}: saldo negatif ${fmt(x.saldo)}</div>`).join("") : '<div class="alert alert-success mb-0">Tidak ditemukan saldo negatif.</div>'}</div>` +
     `<div class="panel"><b>Ringkasan per jenis kontribusi</b><div class="table-responsive mt-3"><table class="table"><thead><tr><th>Jenis</th><th>Catin</th><th>Diterima</th><th>Direalisasi</th><th>Saldo</th></tr></thead><tbody>${[
       ...new Set(c.map((x) => x.jenisKontribusi)),
     ]
@@ -475,19 +506,128 @@ function reports() {
       .join("")}</tbody></table></div></div>`;
 }
 
-function exportCsv(key) {
-  let rows = scoped(db[key]);
-  if (!rows.length) {
-    toast("Tidak ada data untuk diekspor");
+function exportExcel() {
+  if (typeof XLSX === "undefined") {
+    toast("Fitur ekspor Excel gagal dimuat. Periksa koneksi internet lalu coba lagi.");
     return;
   }
-  let cols = Object.keys(rows[0]),
-    csv = [cols.join(";"), ...rows.map((x) => cols.map((k) => '"' + String(x[k] ?? "").replaceAll('"', '""') + '"').join(";"))].join("\r\n"),
-    a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `sip-caping-${key}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const sheets = [
+    {
+      key: "catin",
+      name: "Data Catin",
+      columns: [
+        ["id", "ID CAPING"],
+        ["tanggalInput", "Tanggal Input"],
+        ["kua", "KUA"],
+        ["kapanewon", "Kapanewon"],
+        ["namaCatin1", "Nama Catin 1"],
+        ["namaCatin2", "Nama Catin 2"],
+        ["tanggalAkad", "Tanggal Akad"],
+        ["jenisKontribusi", "Jenis Kontribusi"],
+        ["jumlahRencana", "Jumlah Rencana"],
+        ["satuan", "Satuan"],
+        ["kontakReferensi", "Kontak/Referensi"],
+        ["petugas", "Petugas"],
+        ["keterangan", "Keterangan"],
+        ["createdAt", "Dibuat Pada"],
+      ],
+    },
+    {
+      key: "penerimaan",
+      name: "Penerimaan",
+      columns: [
+        ["id", "ID Penerimaan"],
+        ["catinId", "ID CAPING"],
+        ["tanggalTerima", "Tanggal Terima"],
+        ["kua", "KUA"],
+        ["kapanewon", "Kapanewon"],
+        ["namaCatin1", "Nama Catin 1"],
+        ["namaCatin2", "Nama Catin 2"],
+        ["jenisKontribusi", "Jenis Kontribusi"],
+        ["jenisSpesies", "Jenis/Spesies"],
+        ["jumlahDiterima", "Jumlah Diterima"],
+        ["satuan", "Satuan"],
+        ["sumber", "Sumber"],
+        ["kondisiAwal", "Kondisi Awal"],
+        ["statusVerifikasi", "Status Verifikasi"],
+        ["catatan", "Catatan"],
+        ["createdAt", "Dibuat Pada"],
+      ],
+    },
+    {
+      key: "realisasi",
+      name: "Realisasi",
+      columns: [
+        ["id", "ID Realisasi"],
+        ["penerimaanId", "ID Penerimaan"],
+        ["catinId", "ID CAPING"],
+        ["tanggalRealisasi", "Tanggal Realisasi"],
+        ["kua", "KUA"],
+        ["kapanewon", "Kapanewon"],
+        ["namaCatin1", "Nama Catin 1"],
+        ["namaCatin2", "Nama Catin 2"],
+        ["jenisKontribusi", "Jenis Kontribusi"],
+        ["jenisSpesies", "Jenis/Spesies"],
+        ["jumlahDiterima", "Jumlah Diterima"],
+        ["realisasiSebelumnya", "Realisasi Sebelumnya"],
+        ["jumlahRealisasi", "Jumlah Realisasi"],
+        ["saldo", "Saldo"],
+        ["satuan", "Satuan"],
+        ["metodeRealisasi", "Metode Realisasi"],
+        ["lokasi", "Lokasi"],
+        ["desaKelurahan", "Desa/Kelurahan"],
+        ["jenisPerairan", "Jenis Perairan"],
+        ["pelaksana", "Pelaksana"],
+        ["statusVerifikasi", "Status Verifikasi"],
+        ["catatan", "Catatan"],
+        ["createdAt", "Dibuat Pada"],
+      ],
+    },
+    {
+      key: "monitoring",
+      name: "Monitoring",
+      columns: [
+        ["id", "ID Monitoring"],
+        ["realisasiId", "ID Realisasi"],
+        ["penerimaanId", "ID Penerimaan"],
+        ["catinId", "ID CAPING"],
+        ["tanggalMonitoring", "Tanggal Monitoring"],
+        ["kua", "KUA"],
+        ["kapanewon", "Kapanewon"],
+        ["namaCatin1", "Nama Catin 1"],
+        ["namaCatin2", "Nama Catin 2"],
+        ["jenisKontribusi", "Jenis Kontribusi"],
+        ["jenisSpesies", "Jenis/Spesies"],
+        ["lokasi", "Lokasi"],
+        ["jumlahRealisasi", "Jumlah Realisasi"],
+        ["jumlahHidup", "Jumlah Hidup/Teramati"],
+        ["jumlahMati", "Jumlah Mati/Hilang"],
+        ["persen", "Persentase"],
+        ["petugas", "Petugas"],
+        ["hasilTemuan", "Hasil/Temuan"],
+        ["tindakLanjut", "Tindak Lanjut"],
+        ["status", "Status"],
+        ["createdAt", "Dibuat Pada"],
+      ],
+    },
+  ];
+
+  try {
+    const workbook = XLSX.utils.book_new();
+    sheets.forEach(({ key, name, columns }) => {
+      const rows = scoped(db[key]);
+      const sheetData = [
+        columns.map(([, label]) => label),
+        ...rows.map((row) => columns.map(([field]) => row[field] ?? "")),
+      ];
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheetData), name);
+    });
+    XLSX.writeFile(workbook, `sip-caping-${today()}.xlsx`);
+    toast("File Excel berhasil diunduh.");
+  } catch (err) {
+    console.error("Gagal mengekspor Excel:", err);
+    toast("Ekspor Excel gagal: " + (err.message || "Terjadi kesalahan."));
+  }
 }
 
 function usersPage() {
@@ -541,6 +681,6 @@ async function init() {
 init();
 window.openForm = openForm;
 window.del = del;
-window.exportCsv = exportCsv;
+window.exportExcel = exportExcel;
 window.openUserForm = openUserForm;
 window.togglePwVisibility = togglePwVisibility;
